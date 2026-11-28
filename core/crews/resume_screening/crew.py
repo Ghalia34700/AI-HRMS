@@ -1,28 +1,33 @@
 from crewai import Agent, Process, Task, Crew
 from crewai.project import CrewBase, agent, crew, task
-from crewai.tools import basic_llm
+from core.tools import basic_llm
 
-@CrewBase()
-class ResumeScreening:
-    agents_config = "config/agent.yaml"
-    task_config = "config/task.yaml"
+
+@CrewBase
+class ResumeScreeningCrew:
+    agents_config = "config/agents.yaml"
+    tasks_config = "config/tasks.yaml"
 
     @agent
-    def resume_screening_agent(self)-> Agent:
+    def resume_screening_agent(self) -> Agent:
         return Agent(
             config=self.agents_config["resume_screening_agent"],
             verbose=True,
             llm=basic_llm,
         )
+
     @task
     def resume_screening_task(self) -> Task:
         return Task (
-            config=self.tasks_config["resume_screening_task"],)
+            config=self.tasks_config["resume_screening_task"],
+        )
+
     @crew
-    def crew(self):
+    def crew(self) -> Crew:
         return Crew(
-            agent=self.agents,
-            task=self.task,
+            agents=self.agents,
+            tasks=self.tasks,
             process=Process.sequential,
             verbose=True,
         )
+

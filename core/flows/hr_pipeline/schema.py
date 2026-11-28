@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from typing import Optional, Dict
+
 
 class HRPipelineState(BaseModel):
     candidate_id: Optional[int] = None
