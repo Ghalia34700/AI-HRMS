@@ -7,6 +7,8 @@ from core.views import (
     JobPositionCreateView,
     ResumeUploadView,
     ScreeningResultDetailView,
+    TwilioWhatsAppWebhookView,
+
 )
 
 urlpatterns = [
@@ -27,5 +29,10 @@ urlpatterns = [
         "interview-question-sets/<int:pk>/",
         InterviewQuestionSetDetailView.as_view(),
         name="interview-question-set-detail",
+    ),
+    path(
+        "whatsapp/webhook/",
+        TwilioWhatsAppWebhookView.as_view(),
+        name="whatsapp-webhook",
     ),
 ]
