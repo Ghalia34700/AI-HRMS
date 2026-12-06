@@ -6,7 +6,6 @@ from typing import Optional
 from django.conf import settings
 
 from core.services.pipeline_service import PipelineService, ResolutionError
-from timer import set_timer
 
 logger = logging.getLogger(__name__)
 
@@ -203,7 +202,7 @@ class WhatsAppService:
     def send(to_number: str, text: str) -> None:
         from twilio.rest import Client
         client = Client(settings. TWILIO_ACCOUNT_SID, settings. TWILIO_AUTH_TOKEN)
-        for piece in SplitMassage(text):
+        for piece in split_message(text):
             client.messages.create(
                 body=piece,
             from_= settings.TWILIO_WHATSAPP_FROM,
