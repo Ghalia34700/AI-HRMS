@@ -1,46 +1,40 @@
-import docx
 
 
 class ResumeParser:
 
     @staticmethod
-    def extract_text(file_field) -> str:
-        name = (getattr(file_field, "name", "") or "").lower()
+    def extract_text(file_filed) -> str:
+
+        name = (getattr(file_filed, "name", "") or "").lower()
 
         try:
             if name.endswith(".pdf"):
-                return ResumeParser._extract_pdf(file_field)
+                return ResumeParser._extract_pdf(file_filed)
             if name.endswith(".docx"):
-                return ResumeParser._extract_docx(file_field)
-            return ResumeParser._extract_plain(file_field)
+                return ResumeParser._extract_docx(file_filed)
+
+            file_filed.open("rb")
+            data = file_filed.read()
+            file_filed.close()
+            return data.decode("utf-8", errors="ignore")
         except Exception as exc:
             raise ValueError(f"Could not read resume file: {exc}") from exc
 
     @staticmethod
-    def _extract_pdf(file_field) -> str:
+    def _extract_pdf(file_filed) -> str:
         import pdfplumber
-
-        file_field.open("rb")
-        try:
-            with pdfplumber.open(file_field) as pdf:
-                text_parts = [page.extract_text() or "" for page in pdf.pages]
-            return "\n".join(text_parts).strip()
-        finally:
-            file_field.close()
-
-    @staticmethod
-    def _extract_docx(file_field) -> str:
-        file_field.open("rb")
-        try:
-            document = docx.Document(file_field)
-            return "\n".join(p.text for p in document.paragraphs).strip()
-        finally:
-            file_field.close()
+        text_parts=[]
+        file_filed.open("rb")
+        with pdfplumber.open(file_filed) as pdf:
+            for page in pdf.pages:
+                text_parts.append(page.extract_text() or "")
+        file_filed.close()
+        return "\n".join(text_parts).strip()
 
     @staticmethod
-    def _extract_plain(file_field) -> str:
-        file_field.open("rb")
-        try:
-            return file_field.read().decode("utf-8", errors="ignore").strip()
-        finally:
-            file_field.close()
+    def _extract_docx(file_filed) -> str:
+        import docx
+        file_filed.open("rb")
+        document = docx.Document(file_filed)
+        file_filed.close()
+        return "\n".join(paragraph.text for paragraph in document.paragraphs).strip()

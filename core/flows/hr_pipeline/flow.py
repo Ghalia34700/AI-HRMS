@@ -62,7 +62,7 @@ class HrPipelineFlow(Flow[HRPipelineState]):
         job_position = JobPosition.objects.get(pk=job_position_id)
         resume = (
             Resume.objects.filter(candidate=candidate)
-            .order_by("-updated_at")
+            .order_by("-uploaded_at")
             .first()
         )
         if resume is None:
