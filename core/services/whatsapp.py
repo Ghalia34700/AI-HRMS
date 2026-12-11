@@ -1,9 +1,11 @@
 import logging
+import time
 from dataclasses import dataclass
 from typing import Optional
 
 from django.conf import settings
 
+from core.services.interview_session_service import InterviewSessionService
 from core.services.pipeline_service import PipelineService, ResolutionError
 
 logger = logging.getLogger(__name__)
@@ -14,7 +16,8 @@ HELP_TEXT = (
     "AI-HRMS bot\n\n"
     "Send one of these:\n"
     "  run <candidate> ; <job>  -> screen + interview questions\n"
-    "  get <candidate> ; <job>  -> fetch the latest stored results\n\n"
+    "  get <candidate> ; <job>  -> fetch the latest stored results\n"
+    "  send <candidate> ; <job>  -> send the interview to the candidate\n\n"
     "Candidate and job can be an id or a name.\n"
     "Examples:\n"
     "  run Jane Doe ; Backend Engineer\n"
@@ -24,7 +27,7 @@ HELP_TEXT = (
 
 @dataclass
 class ParsedCommand:
-    action: Optional[str] = None   # "run" | "get" | "help" | None (invalid)
+    action: Optional[str] = None   # "run" | "get" | "send" | "help" | None
     candidate_ref: str = ""        # id or name of the candidate
     job_ref: str = ""              # id or name of the job
     error: str = ""                # a message to show if we couldn't understand
@@ -49,7 +52,7 @@ class WhatsAppService:
 
         # The first word MIGHT be a command. If it is, remove it from the text.
         first_word, _, rest = text.partition(" ")
-        if first_word.lower() in ("run", "get"):
+        if first_word.lower() in ("run", "get", "send"):
             action = first_word.lower()
             text = rest.strip()
         else:
@@ -93,7 +96,7 @@ class WhatsAppService:
     # 2. HANDLE — do the work and return the reply text
     # ------------------------------------------------------------------
     @staticmethod
-    def handle(parsed: ParsedCommand) -> str:
+    def handle(parsed: ParsedCommand, from_number: str = "") -> str:
         """Run the parsed command and return a single string to send back."""
         # Easy cases first.
         if parsed.action == "help":
@@ -107,6 +110,9 @@ class WhatsAppService:
             job = PipelineService.resolve_job(parsed.job_ref)
         except ResolutionError as exc:
             return "⚠️ " + str(exc)
+
+        if parsed.action == "send":
+            return WhatsAppService._send_interview(candidate, job, from_number)
 
         # Do the actual work.
         try:
@@ -128,6 +134,33 @@ class WhatsAppService:
         # Turn the results into text.
         return WhatsAppService.format_results(candidate, job, screening, questions)
 
+    @staticmethod
+    def _send_interview(candidate, job, hr_number: str) -> str:
+        """Invite the candidate and return the reply for HR."""
+        if not WhatsAppService.can_send():
+            return "⚠️ Twilio is not configured, so I can't message the candidate."
+
+        try:
+            session, invite = InterviewSessionService.send_invite(
+                candidate, job, hr_number=hr_number
+            )
+        except ValueError as exc:
+            return "⚠️ " + str(exc)
+
+        try:
+            WhatsAppService.send("whatsapp:" + session.candidate_number, invite)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Interview invite not delivered")
+            # Cancel, so HR can send again after fixing the problem.
+            session.status = session.Status.CANCELLED
+            session.save(update_fields=["status"])
+            return f"⚠️ Invite not delivered: {getattr(exc, 'msg', exc)}"
+
+        return (
+            f"✅ Interview sent to {candidate.full_name} "
+            f"({session.total_questions} questions). I'll message you when it's scored."
+        )
+
     # ------------------------------------------------------------------
     # 3. FORMAT — build the reply text
     # ------------------------------------------------------------------
@@ -135,11 +168,13 @@ class WhatsAppService:
     def format_results(candidate, job, screening, questions) -> str:
         """Build the reply: the screening summary, then the interview questions."""
         text = _format_screening(candidate, job, screening)
-        if questions is None:
+        if questions is None and screening.recommendation == "reject":
             text += (
                 "\n\nNo interview questions: "
                 "the candidate was rejected at screening."
             )
+        elif questions is None:
+            text += "\n\nNo interview questions are saved for this candidate."
         else:
             text += "\n\n" + _format_questions(candidate, job, questions)
         return text
@@ -173,7 +208,9 @@ class WhatsAppService:
 
         client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
         # Long messages are split into several WhatsApp messages.
-        for piece in split_message(text):
+        for number, piece in enumerate(split_message(text)):
+            if number:
+                time.sleep(3)  # Sandbox limit: 1 message every 3 seconds.
             client.messages.create(
                 from_=settings.TWILIO_WHATSAPP_FROM,
                 to=to,
