@@ -177,8 +177,13 @@ class InterviewSessionService:
         """Run the evaluation flow and return the AnswerEvaluation."""
         if session.status != InterviewSession.Status.COMPLETED:
             raise ValueError("Only a completed interview can be evaluated.")
-        # kickoff(session_id=session.id), refresh, return session.evaluation.
-        raise NotImplementedError("Evaluation is added in branch 05.")
+
+        # Imported here so CrewAI isn't loaded when Django starts.
+        from core.flows.interview_evaluation.flow import InterviewEvaluationFlow
+
+        InterviewEvaluationFlow().kickoff(session_id=session.id)
+        session.refresh_from_db()
+        return session.evaluation
 
     @staticmethod
     def format_question(session) -> str:
