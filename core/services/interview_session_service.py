@@ -28,6 +28,7 @@ class InterviewSessionService:
         number = (raw or "").strip()
         if number.lower().startswith("whatsapp:"):
             number = number[len("whatsapp:"):]
+
         number = number.replace(" ", "").replace("-", "")
         if number and not number.startswith("+"):
             number = "+" + number
@@ -35,10 +36,7 @@ class InterviewSessionService:
 
     @staticmethod
     def send_invite(candidate, job_position, hr_number: str = ""):
-        """Create a session and return (session, invite_text).
-
-        Raises ValueError if the candidate cannot be interviewed.
-        """
+        """Create a session and return (session, invite_text)."""
         screening = (
             ScreeningResult.objects
             .filter(candidate=candidate, job_position=job_position)
@@ -47,6 +45,7 @@ class InterviewSessionService:
         )
         if screening is None:
             raise ValueError("Run screening first.")
+
         if screening.recommendation == ScreeningResult.Recommendation.REJECT:
             raise ValueError(
                 f"{candidate.full_name} was rejected at screening, "
@@ -59,6 +58,7 @@ class InterviewSessionService:
             .order_by("-generated_at", "-id")
             .first()
         )
+
         if question_set is None:
             raise ValueError("No interview questions yet. Run the pipeline first.")
 
@@ -77,7 +77,6 @@ class InterviewSessionService:
         if not questions:
             raise ValueError("The question set is empty. Run the pipeline again.")
 
-        # Optional testing limit; leave the setting out to ask every question.
         limit = getattr(settings, "INTERVIEW_MAX_QUESTIONS", None)
         if limit:
             questions = questions[:limit]
@@ -94,7 +93,9 @@ class InterviewSessionService:
         )
 
         name_parts = candidate.full_name.split()
-        first_name = name_parts[0] if name_parts else "there"
+        first_name = name_parts[0] \
+            if name_parts \
+            else "there"
         count = session.total_questions
         invite_text = (
             f"Hi {first_name}, you've been invited to a short written interview "
@@ -176,7 +177,6 @@ class InterviewSessionService:
         """Run the evaluation flow and return the AnswerEvaluation."""
         if session.status != InterviewSession.Status.COMPLETED:
             raise ValueError("Only a completed interview can be evaluated.")
-        # TODO (branch 05): import InterviewEvaluationFlow here, run
         # kickoff(session_id=session.id), refresh, return session.evaluation.
         raise NotImplementedError("Evaluation is added in branch 05.")
 
