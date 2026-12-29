@@ -7,7 +7,11 @@ from core.models import (
     JobPosition,
     Resume,
     ScreeningResult,
+    InterviewSession,
+    InterviewAnswer,
+    AnswerEvaluation,
 )
+
 
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
@@ -57,3 +61,23 @@ class InterviewQuestionSetAdmin(admin.ModelAdmin):
     search_fields = ("candidate__full_name", "candidate__email", "job_position__title")
     list_select_related = ("candidate", "job_position", "screening_result")
     date_hierarchy = "generated_at"
+
+
+@admin.register(InterviewSession)
+class InterviewSessionAdmin(admin.ModelAdmin):
+    list_display = ("id", "candidate", "job_position", "status", "current_index")
+    list_filter = ("status",)
+
+
+@admin.register(InterviewAnswer)
+class InterviewAnswerAdmin(admin.ModelAdmin):
+    list_display = ("id", "session", "order", "category", "answered_at")
+    list_filter = ("category",)
+    ordering = ("session", "order")
+
+
+@admin.register(AnswerEvaluation)
+class AnswerEvaluationAdmin(admin.ModelAdmin):
+    list_display = ("id", "session", "interview_score", "final_score", "final_recommendation", "generated_at")
+    list_filter = ("final_recommendation",)
+    ordering = ("session", "final_recommendation")
